@@ -21,7 +21,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.Logout
 import androidx.compose.material.icons.outlined.Cake
 import androidx.compose.material.icons.outlined.Checklist
 import androidx.compose.material.icons.outlined.Notifications
@@ -30,8 +29,6 @@ import androidx.compose.material.icons.rounded.Checklist
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.NotificationsPaused
 import androidx.compose.material3.Button
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -49,13 +46,10 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -64,26 +58,19 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.credentials.CredentialManager
 import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.example.R
-import com.example.auth.AuthScreen
-import com.example.auth.signOut
+import com.example.data.local.NapomniDatabase
 import com.example.data.model.PriorityLevel
 import com.example.data.repository.NapomniRepository
 import com.example.notifications.AlarmScheduler
 import com.example.notifications.NotificationHelper
 import com.example.ui.state.MainViewModel
-import com.google.firebase.Firebase
-import com.google.firebase.auth.FirebaseAuth
-import com.google.firebase.auth.auth
-import com.google.firebase.firestore.FirebaseFirestore
 
 private enum class AppTab(
     val labelRes: Int,
@@ -97,54 +84,22 @@ private enum class AppTab(
 
 @Composable
 fun AppContent() {
-    var currentUser by remember { mutableStateOf(Firebase.auth.currentUser) }
-
-    DisposableEffect(Unit) {
-        val listener = FirebaseAuth.AuthStateListener { auth ->
-            currentUser = auth.currentUser
-        }
-        Firebase.auth.addAuthStateListener(listener)
-        onDispose { Firebase.auth.removeAuthStateListener(listener) }
-    }
-
-    val user = currentUser
-    if (user == null) {
-        AuthScreen(
-            onAuthSuccess = { currentUser = Firebase.auth.currentUser }
-        )
-    } else {
-        key(user.uid) {
-            AuthenticatedNapomniShell(
-                currentUserId = user.uid,
-                userEmail = user.email,
-                userName = user.displayName,
-            )
-        }
-    }
+    NapomniShell()
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun AuthenticatedNapomniShell(
-    currentUserId: String,
-    userEmail: String?,
-    userName: String?,
-) {
+private fun NapomniShell() {
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    val credentialManager = remember(context) { CredentialManager.create(context) }
 
     val viewModel: MainViewModel = viewModel(
-        key = currentUserId,
         factory = viewModelFactory {
             initializer {
                 val app = checkNotNull(this[APPLICATION_KEY])
-                val databaseId = app.getString(R.string.firestore_database_id)
-                val db = FirebaseFirestore.getInstance(databaseId)
+                val dao = NapomniDatabase.getInstance(app).napomniDao()
                 MainViewModel(
-                    repository = NapomniRepository(db),
+                    repository = NapomniRepository(dao),
                     alarmScheduler = AlarmScheduler(app),
-                    currentUserId = currentUserId,
                 )
             }
         }
@@ -159,7 +114,6 @@ private fun AuthenticatedNapomniShell(
 
     var currentTab by rememberSaveable { mutableStateOf(AppTab.REMINDERS) }
     var selectedTodoListId by rememberSaveable { mutableStateOf<String?>(null) }
-    var showAccountMenu by remember { mutableStateOf(false) }
 
     var hasNotifPermission by remember {
         mutableStateOf(NotificationHelper.hasNotificationPermission(context))
@@ -184,19 +138,10 @@ private fun AuthenticatedNapomniShell(
             topBar = {
                 TopAppBar(
                     title = {
-                        Column {
-                            Text(
-                                text = stringResource(currentTab.labelRes),
-                                style = MaterialTheme.typography.headlineSmall,
-                            )
-                            if (!userName.isNullOrBlank()) {
-                                Text(
-                                    text = userName,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                        }
+                        Text(
+                            text = stringResource(currentTab.labelRes),
+                            style = MaterialTheme.typography.headlineSmall,
+                        )
                     },
                     colors = TopAppBarDefaults.topAppBarColors(
                         containerColor = MaterialTheme.colorScheme.background,
@@ -229,41 +174,6 @@ private fun AuthenticatedNapomniShell(
                                 contentDescription = "Проверить уведомления",
                                 tint = MaterialTheme.colorScheme.primary,
                             )
-                        }
-
-                        Box {
-                            IconButton(
-                                onClick = { showAccountMenu = true },
-                                modifier = Modifier
-                                    .minimumInteractiveComponentSize()
-                                    .testTag("account_menu_button"),
-                            ) {
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Rounded.Logout,
-                                    contentDescription = "Аккаунт",
-                                )
-                            }
-                            DropdownMenu(
-                                expanded = showAccountMenu,
-                                onDismissRequest = { showAccountMenu = false },
-                            ) {
-                                if (!userEmail.isNullOrBlank()) {
-                                    DropdownMenuItem(
-                                        text = { Text(userEmail, style = MaterialTheme.typography.bodySmall) },
-                                        onClick = { showAccountMenu = false },
-                                    )
-                                }
-                                DropdownMenuItem(
-                                    text = { Text(stringResource(R.string.sign_out), fontWeight = FontWeight.SemiBold) },
-                                    leadingIcon = {
-                                        Icon(Icons.AutoMirrored.Rounded.Logout, contentDescription = null)
-                                    },
-                                    onClick = {
-                                        showAccountMenu = false
-                                        signOut(credentialManager, scope)
-                                    },
-                                )
-                            }
                         }
                     },
                 )

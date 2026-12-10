@@ -13,7 +13,6 @@ import com.example.data.model.TodoItem
 import com.example.data.model.TodoList
 import com.example.data.repository.NapomniRepository
 import com.example.notifications.AlarmScheduler
-import com.google.firebase.firestore.FirebaseFirestoreException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -38,19 +37,14 @@ sealed interface UiState<out T> {
 class MainViewModel(
     private val repository: NapomniRepository,
     private val alarmScheduler: AlarmScheduler,
-    private val currentUserId: String,
 ) : ViewModel() {
 
     private fun <T> Flow<List<T>>.toUiStateFlow(tagLabel: String): StateFlow<UiState<List<T>>> =
         map<List<T>, UiState<List<T>>> { UiState.Success(it) }
             .catch { error ->
-                val firestoreError = generateSequence(error) { it.cause }
-                    .filterIsInstance<FirebaseFirestoreException>()
-                    .firstOrNull()
-                if (firestoreError == null && error is CancellationException) throw error
-                val rootError = firestoreError ?: error
-                Log.w(TAG, "Error observing $tagLabel", rootError)
-                emit(UiState.Error(rootError.localizedMessage ?: "Ошибка загрузки данных"))
+                if (error is CancellationException) throw error
+                Log.w(TAG, "Error observing $tagLabel", error)
+                emit(UiState.Error(error.localizedMessage ?: "Ошибка загрузки данных"))
             }
             .stateIn(
                 scope = viewModelScope,
@@ -59,16 +53,16 @@ class MainViewModel(
             )
 
     val remindersState: StateFlow<UiState<List<Reminder>>> =
-        repository.observeReminders(currentUserId).toUiStateFlow("reminders")
+        repository.observeReminders().toUiStateFlow("reminders")
 
     val todoListsState: StateFlow<UiState<List<TodoList>>> =
-        repository.observeTodoLists(currentUserId).toUiStateFlow("todoLists")
+        repository.observeTodoLists().toUiStateFlow("todoLists")
 
     val todoItemsState: StateFlow<UiState<List<TodoItem>>> =
-        repository.observeTodoItems(currentUserId).toUiStateFlow("todoItems")
+        repository.observeTodoItems().toUiStateFlow("todoItems")
 
     val birthdaysState: StateFlow<UiState<List<Birthday>>> =
-        repository.observeBirthdays(currentUserId).toUiStateFlow("birthdays")
+        repository.observeBirthdays().toUiStateFlow("birthdays")
 
     private val _selectedPriorityFilter = MutableStateFlow<PriorityLevel?>(null)
     val selectedPriorityFilter: StateFlow<PriorityLevel?> = _selectedPriorityFilter.asStateFlow()
@@ -168,9 +162,9 @@ class MainViewModel(
         }
     }
 
-    fun deleteTodoList(listId: String, itemIds: List<String>) {
+    fun deleteTodoList(listId: String, itemIds: List<String> = emptyList()) {
         viewModelScope.launch {
-            handleResult(repository.deleteTodoListWithItems(listId, itemIds), "Список удалён")
+            handleResult(repository.deleteTodoList(listId), "Список удалён")
         }
     }
 

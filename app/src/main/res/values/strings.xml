@@ -3,13 +3,6 @@
     <string name="nav_reminders">Напоминания</string>
     <string name="nav_lists">Списки дел</string>
     <string name="nav_birthdays">Дни рождения</string>
-    <string name="auth_title">Напомни</string>
-    <string name="auth_subtitle">Важные дела с цветовой подсветкой, умные списки и дни рождения с уведомлениями</string>
-    <string name="auth_sign_in_google">Войти через Google</string>
-    <string name="auth_feature_priority">Выбирайте важность — карточки подсвечиваются своим цветом</string>
-    <string name="auth_feature_notifications">Точные напоминания и заблаговременные уведомления</string>
-    <string name="auth_feature_sync">Списки дел и дни рождения всегда под рукой в облаке</string>
-    <string name="sign_out">Выйти</string>
     <string name="action_save">Сохранить</string>
     <string name="action_cancel">Отмена</string>
     <string name="action_delete">Удалить</string>
