@@ -1,0 +1,6 @@
+{
+  "name": "Напомни",
+  "description": "Органайзер с цветными напоминаниями по важности, уведомлениями, списками дел и днями рождения",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

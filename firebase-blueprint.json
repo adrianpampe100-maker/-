@@ -1,0 +1,225 @@
+{
+  "entities": {
+    "Reminder": {
+      "title": "Reminder",
+      "description": "User reminder with importance level, color coding, schedule, and local notification settings",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Authenticated owner UID"
+        },
+        "title": {
+          "type": "string",
+          "description": "Reminder title (1..120 chars)"
+        },
+        "notes": {
+          "type": "string",
+          "description": "Optional notes (0..500 chars)"
+        },
+        "priority": {
+          "type": "string",
+          "enum": ["LOW", "MEDIUM", "HIGH", "CRITICAL"],
+          "description": "Importance level determining card highlight color"
+        },
+        "dueAtMillis": {
+          "type": "integer",
+          "description": "Scheduled timestamp in epoch milliseconds (0 if unscheduled)"
+        },
+        "notifyEnabled": {
+          "type": "boolean",
+          "description": "Whether local push notification is enabled"
+        },
+        "repeatMode": {
+          "type": "string",
+          "enum": ["NONE", "DAILY", "WEEKLY", "MONTHLY"],
+          "description": "Recurrence cadence"
+        },
+        "completed": {
+          "type": "boolean",
+          "description": "Completion state"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp (FieldValue.serverTimestamp())"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp (FieldValue.serverTimestamp())"
+        }
+      },
+      "required": [
+        "userId",
+        "title",
+        "notes",
+        "priority",
+        "dueAtMillis",
+        "notifyEnabled",
+        "repeatMode",
+        "completed",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "TodoList": {
+      "title": "TodoList",
+      "description": "Themed to-do list container",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Authenticated owner UID"
+        },
+        "title": {
+          "type": "string",
+          "description": "List title (1..80 chars)"
+        },
+        "colorKey": {
+          "type": "string",
+          "enum": ["CORAL", "AMBER", "EMERALD", "AZURE", "VIOLET", "ROSE"],
+          "description": "Accent color key"
+        },
+        "iconKey": {
+          "type": "string",
+          "enum": ["LIST", "CART", "WORK", "HOME", "STAR", "HEART"],
+          "description": "Icon identifier"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp (FieldValue.serverTimestamp())"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp (FieldValue.serverTimestamp())"
+        }
+      },
+      "required": ["userId", "title", "colorKey", "iconKey", "createdAt", "updatedAt"]
+    },
+    "TodoItem": {
+      "title": "TodoItem",
+      "description": "Checklist item inside a TodoList",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Authenticated owner UID"
+        },
+        "listId": {
+          "type": "string",
+          "description": "Parent TodoList document ID"
+        },
+        "title": {
+          "type": "string",
+          "description": "Task text (1..140 chars)"
+        },
+        "completed": {
+          "type": "boolean",
+          "description": "Completion state"
+        },
+        "priority": {
+          "type": "string",
+          "enum": ["LOW", "MEDIUM", "HIGH", "CRITICAL"],
+          "description": "Task importance level"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp (FieldValue.serverTimestamp())"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp (FieldValue.serverTimestamp())"
+        }
+      },
+      "required": ["userId", "listId", "title", "completed", "priority", "createdAt", "updatedAt"]
+    },
+    "Birthday": {
+      "title": "Birthday",
+      "description": "Tracked birthday with optional year, gift ideas, and advance notification setting",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Authenticated owner UID"
+        },
+        "personName": {
+          "type": "string",
+          "description": "Person name (1..80 chars)"
+        },
+        "day": {
+          "type": "integer",
+          "description": "Day of month (1..31)"
+        },
+        "month": {
+          "type": "integer",
+          "description": "Month of year (1..12)"
+        },
+        "birthYear": {
+          "type": "integer",
+          "description": "Optional birth year (1900..2026)"
+        },
+        "relation": {
+          "type": "string",
+          "description": "Relationship label (0..40 chars)"
+        },
+        "giftIdeas": {
+          "type": "string",
+          "description": "Gift notes (0..400 chars)"
+        },
+        "notifyDaysBefore": {
+          "type": "integer",
+          "description": "Advance notice in days (0..30)"
+        },
+        "notifyEnabled": {
+          "type": "boolean",
+          "description": "Whether birthday notification is enabled"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp (FieldValue.serverTimestamp())"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp (FieldValue.serverTimestamp())"
+        }
+      },
+      "required": [
+        "userId",
+        "personName",
+        "day",
+        "month",
+        "relation",
+        "giftIdeas",
+        "notifyDaysBefore",
+        "notifyEnabled",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/reminders/{reminderId}": {
+      "schema": { "$ref": "#/entities/Reminder" },
+      "description": "User-owned reminders with importance levels and schedules"
+    },
+    "/users/{userId}/todoLists/{listId}": {
+      "schema": { "$ref": "#/entities/TodoList" },
+      "description": "User-owned to-do lists"
+    },
+    "/users/{userId}/todoItems/{itemId}": {
+      "schema": { "$ref": "#/entities/TodoItem" },
+      "description": "Checklist items belonging to a user's to-do list"
+    },
+    "/users/{userId}/birthdays/{birthdayId}": {
+      "schema": { "$ref": "#/entities/Birthday" },
+      "description": "User-owned tracked birthdays and gift notes"
+    }
+  }
+}

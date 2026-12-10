@@ -1,0 +1,231 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidPriority(value) {
+      return value is string && value in ['LOW', 'MEDIUM', 'HIGH', 'CRITICAL'];
+    }
+
+    function isValidRepeatMode(value) {
+      return value is string && value in ['NONE', 'DAILY', 'WEEKLY', 'MONTHLY'];
+    }
+
+    function isValidReminder(data, userId) {
+      return data.userId is string &&
+             data.userId == userId &&
+             data.title is string &&
+             data.title.size() >= 1 &&
+             data.title.size() <= 120 &&
+             data.notes is string &&
+             data.notes.size() <= 500 &&
+             isValidPriority(data.priority) &&
+             data.dueAtMillis is int &&
+             data.dueAtMillis >= 0 &&
+             data.notifyEnabled is bool &&
+             isValidRepeatMode(data.repeatMode) &&
+             data.completed is bool &&
+             data.createdAt is timestamp &&
+             data.createdAt <= request.time &&
+             data.updatedAt is timestamp &&
+             data.updatedAt <= request.time;
+    }
+
+    function isValidTodoList(data, userId) {
+      return data.userId is string &&
+             data.userId == userId &&
+             data.title is string &&
+             data.title.size() >= 1 &&
+             data.title.size() <= 80 &&
+             data.colorKey is string &&
+             data.colorKey in ['CORAL', 'AMBER', 'EMERALD', 'AZURE', 'VIOLET', 'ROSE'] &&
+             data.iconKey is string &&
+             data.iconKey in ['LIST', 'CART', 'WORK', 'HOME', 'STAR', 'HEART'] &&
+             data.createdAt is timestamp &&
+             data.createdAt <= request.time &&
+             data.updatedAt is timestamp &&
+             data.updatedAt <= request.time;
+    }
+
+    function isValidTodoItem(data, userId) {
+      return data.userId is string &&
+             data.userId == userId &&
+             isValidId(data.listId) &&
+             data.title is string &&
+             data.title.size() >= 1 &&
+             data.title.size() <= 140 &&
+             data.completed is bool &&
+             isValidPriority(data.priority) &&
+             data.createdAt is timestamp &&
+             data.createdAt <= request.time &&
+             data.updatedAt is timestamp &&
+             data.updatedAt <= request.time;
+    }
+
+    function isValidBirthday(data, userId) {
+      return data.userId is string &&
+             data.userId == userId &&
+             data.personName is string &&
+             data.personName.size() >= 1 &&
+             data.personName.size() <= 80 &&
+             data.day is int &&
+             data.day >= 1 &&
+             data.day <= 31 &&
+             data.month is int &&
+             data.month >= 1 &&
+             data.month <= 12 &&
+             (!('birthYear' in data) || (data.birthYear is int && data.birthYear >= 1900 && data.birthYear <= 2026)) &&
+             data.relation is string &&
+             data.relation.size() <= 40 &&
+             data.giftIdeas is string &&
+             data.giftIdeas.size() <= 400 &&
+             data.notifyDaysBefore is int &&
+             data.notifyDaysBefore >= 0 &&
+             data.notifyDaysBefore <= 30 &&
+             data.notifyEnabled is bool &&
+             data.createdAt is timestamp &&
+             data.createdAt <= request.time &&
+             data.updatedAt is timestamp &&
+             data.updatedAt <= request.time;
+    }
+
+    match /users/{userId}/reminders/{reminderId} {
+      allow list: if isOwner(userId);
+      allow get, delete: if isOwner(userId) && isValidId(reminderId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(reminderId) &&
+                       incoming().keys().hasAll([
+                         'userId', 'title', 'notes', 'priority',
+                         'dueAtMillis', 'notifyEnabled', 'repeatMode',
+                         'completed', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'title', 'notes', 'priority',
+                         'dueAtMillis', 'notifyEnabled', 'repeatMode',
+                         'completed', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidReminder(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(reminderId) &&
+                       isValidReminder(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         incoming().diff(existing()).affectedKeys().hasOnly(['completed', 'updatedAt']) ||
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'title', 'notes', 'priority', 'dueAtMillis',
+                           'notifyEnabled', 'repeatMode', 'completed', 'updatedAt'
+                         ])
+                       );
+    }
+
+    match /users/{userId}/todoLists/{listId} {
+      allow list: if isOwner(userId);
+      allow get, delete: if isOwner(userId) && isValidId(listId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(listId) &&
+                       incoming().keys().hasAll([
+                         'userId', 'title', 'colorKey', 'iconKey', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'title', 'colorKey', 'iconKey', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidTodoList(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(listId) &&
+                       isValidTodoList(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'title', 'colorKey', 'iconKey', 'updatedAt'
+                       ]);
+    }
+
+    match /users/{userId}/todoItems/{itemId} {
+      allow list: if isOwner(userId);
+      allow get, delete: if isOwner(userId) && isValidId(itemId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(itemId) &&
+                       incoming().keys().hasAll([
+                         'userId', 'listId', 'title', 'completed', 'priority', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'listId', 'title', 'completed', 'priority', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidTodoItem(incoming(), userId) &&
+                       exists(/databases/$(database)/documents/users/$(userId)/todoLists/$(incoming().listId));
+
+      allow update: if isOwner(userId) &&
+                       isValidId(itemId) &&
+                       isValidTodoItem(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().listId == existing().listId &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         incoming().diff(existing()).affectedKeys().hasOnly(['completed', 'updatedAt']) ||
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'title', 'priority', 'completed', 'updatedAt'
+                         ])
+                       );
+    }
+
+    match /users/{userId}/birthdays/{birthdayId} {
+      allow list: if isOwner(userId);
+      allow get, delete: if isOwner(userId) && isValidId(birthdayId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(birthdayId) &&
+                       incoming().keys().hasAll([
+                         'userId', 'personName', 'day', 'month', 'relation',
+                         'giftIdeas', 'notifyDaysBefore', 'notifyEnabled', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'personName', 'day', 'month', 'birthYear', 'relation',
+                         'giftIdeas', 'notifyDaysBefore', 'notifyEnabled', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidBirthday(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(birthdayId) &&
+                       isValidBirthday(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         incoming().diff(existing()).affectedKeys().hasOnly(['notifyEnabled', 'updatedAt']) ||
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'personName', 'day', 'month', 'birthYear', 'relation',
+                           'giftIdeas', 'notifyDaysBefore', 'notifyEnabled', 'updatedAt'
+                         ])
+                       );
+    }
+  }
+}
