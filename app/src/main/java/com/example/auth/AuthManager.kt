@@ -67,6 +67,12 @@ fun attemptAutoSignIn(
     }
 }
 
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is android.content.ContextWrapper -> baseContext.findActivity()
+    else -> null
+}
+
 fun onGoogleSignInClicked(
     context: Context,
     credentialManager: CredentialManager,
@@ -81,7 +87,7 @@ fun onGoogleSignInClicked(
         onAuthError("Не найдена конфигурация входа Google (default_web_client_id)")
         return
     }
-    val activity = context as? Activity
+    val activity = context.findActivity()
     if (activity == null) {
         onAuthError("Невозможно открыть окно входа без Activity")
         return

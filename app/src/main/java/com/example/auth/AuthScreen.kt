@@ -216,6 +216,7 @@ fun AuthScreen(
                             scope = scope,
                             onAuthCancelled = {
                                 isSigningIn = false
+                                errorMessage = "Вход не завершён. Выберите Google-аккаунт или проверьте, что аккаунт добавлен в настройках устройства."
                             },
                         )
                     },
